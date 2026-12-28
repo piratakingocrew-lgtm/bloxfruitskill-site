@@ -186,7 +186,10 @@ async function sync(){
 }
 window.loadStaticData=async force=>{
  if(!force&&window.BFS_STATIC_DATA)return window.BFS_STATIC_DATA
- const response=await fetch('data/site.json?version='+Date.now(),{cache:'no-store'})
+ const dataUrl=staticSite
+  ?'https://raw.githubusercontent.com/piratakingocrew-lgtm/bloxfruitskill-site/main/data/site.json'
+  :'data/site.json'
+ const response=await fetch(dataUrl+'?version='+Date.now(),{cache:'no-store'})
  if(!response.ok)throw Error('Snapshot do site indisponível.')
  window.BFS_STATIC_DATA=await response.json()
  return window.BFS_STATIC_DATA
