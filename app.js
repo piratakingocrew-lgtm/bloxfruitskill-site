@@ -67,7 +67,7 @@ function makeItem(entry,i,rank=i+1,slotKey=''){
  let source=''
  const inline=rest.match(/<[^>]*>\s*\(\s*([^)]*)\)\s*(.*)$/s)
  const value=inline?(inline[1].trim()||inline[2].trim()):source
- const invite=!t&&discord?value.match(/^(?:(?:https?:\/\/)?(?:www\.)?(?:discord\.gg\/|discord\.com\/invite\/))?([\w-]{2,64})\/?(?:[?#].*)?$/i)?.[1]:null
+ const invite=entry.invite_code||entry.invite||(!t&&discord?value.match(/^(?:(?:https?:\/\/)?(?:www\.)?(?:discord\.gg\/|discord\.com\/invite\/))?([\w-]{2,64})\/?(?:[?#].*)?$/i)?.[1]:null)
  let logo=entry.avatar||entry.avatar_url||(!t&&discord?[source].find(url=>url?.startsWith('https://cdn.discordapp.com/icons/'+key+'/')):'')
  const fallback=t&&discord&&!alias&&desc.length<=40?desc:''
  if(fallback)desc=''
@@ -76,13 +76,17 @@ function makeItem(entry,i,rank=i+1,slotKey=''){
  let tag=i<3&&!q?'strong':'div'
  let inner='<img src="'+art+'.svg"><div><'+tag+' class=rankname style="'+style+'">'+(name||'—')+'</'+tag+'><div class=user>'+''+'</div><div class=desc>'+esc(desc)+'</div></div>'
  let href=discord?'https://discord.com/'+(t?'users/':'channels/')+key:'https://www.roblox.com/'+(id?'users/'+id+'/profile':'search/users?keyword='+encodeURIComponent(key))
+ if(invite&&!t)href='https://discord.gg/'+encodeURIComponent(invite)
  let content=link?'<a class="profile p'+i+'" target="_blank" rel=noopener href="'+href+'">'+inner+'</a>':inner
  if(s&&!t)content+='<button class=inspect data-slot="'+slotKey+'">Ver crew</button>'
  if(!s)content="<strong>—</strong>"
  return {content,key,link,s,i,rank,slotKey,fallback,logo,invite,alias,discord,endpoint:discord?(t?'discord-':'guild-'):'user-'}
 }
 let items=data.map((entry,i)=>makeItem(entry,i,entry.rank,entry.slot))
-function row(o){return '<tr><td>#'+o.rank+'</td><td><div class=entry>'+o.content+'</div></td><td></td></tr>'}
+function row(o){
+ let invite=o.invite?'<a class=invite-link target=_blank rel=noopener href="https://discord.gg/'+encodeURIComponent(o.invite)+'">Entrar</a>':''
+ return '<tr><td>#'+o.rank+'</td><td><div class=entry>'+o.content+'</div></td><td>'+invite+'</td></tr>'
+}
 $('article').innerHTML=q?'':[1,0,2].map(i=>'<div class=card style="--c:'+['#ffbf45','#b7cbee','#ec8854'][i]+'"><b>#'+(items[i]?.rank||i+1)+'</b>'+(!i?icon('crown'):'')+(items[i]?.content||'<strong>—</strong>')+'</div>').join('')
 let visible=q?items.filter(o=>o.s.toLowerCase().includes(q)):items.slice(3)
 $('tbody').innerHTML=visible.map(row).join('')||(q?'<tr><td colspan=3>Nenhum resultado</td></tr>':'')
@@ -142,7 +146,7 @@ window.searchRecords?.(q,t,(found,all)=>{
   if(!t&&!slot?.raw&&!x.active&&found.some(y=>y.active&&fold(titleOf(y))===fold(titleOf(x))))continue
   const existing=items.find(o=>o.key===x.id)
   const rank=existing?.rank||slot?.rank||(n?(Number(n)-2)%11+1:null)
-  const o=existing||makeItem({raw:slot?.raw||x.raw||'('+x.id+')'},items.length+extra.length,rank||items.length+extra.length+1,n||'')
+  const o=existing||makeItem({raw:slot?.raw||x.raw||'('+x.id+')',invite:x.invite},items.length+extra.length,rank||items.length+extra.length+1,n||'')
   const tr=document.createElement('tr')
   tr.innerHTML='<td></td><td><div class=entry>'+o.content+'</div></td><td></td>'
   tr.cells[0].textContent=x.active&&rank?'#'+rank:'—'
