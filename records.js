@@ -90,6 +90,7 @@ async function showPlayer(card){
  if(colors.length>1){
   label.style.backgroundImage='linear-gradient(90deg,'+colors.join(',')+')'
   label.style.backgroundClip='text'
+  label.style.webkitBackgroundClip='text'
   label.style.color='transparent'
  }
  function paint(p={}){
@@ -106,11 +107,11 @@ async function showPlayer(card){
   if(!name)portrait.innerHTML='<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-label="Sem foto"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0Z"/></svg>'
   portrait.title='Foto não cadastrada'
   const urls=[]
-  for(const url of [p.avatar]){
+  for(const url of [p.avatar,entry?.avatar]){
    if(url?.startsWith('/api/avatars/')){urls.push(url);continue}
    if(!url?.startsWith('https://'))continue
    const m=url.match(/^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/avatars\/(\d+)\/(a_)?([a-f0-9]{32})\./i)
-   if(m&&m[1]===id)urls.push('/api/avatars/'+id+'/'+(m[2]||'')+m[3]+(m[2]?'.gif':'.png'))
+   if(!staticSite&&m&&m[1]===id)urls.push('/api/avatars/'+id+'/'+(m[2]||'')+m[3]+(m[2]?'.gif':'.png'))
    urls.push(url)
   }
   if(!urls.length)return

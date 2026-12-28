@@ -4,6 +4,9 @@ function animatedIcon(url){
 function localIcon(url){
  return url.replace(/^https:\/\/cdn\.discordapp\.com\/icons\/(\d+\/(?:a_)?[a-f0-9]{32}\.(?:gif|webp|png))(?:\?.*)?$/i,'/api/icons/$1')
 }
+function localDiscordImage(url){
+ return url.replace(/^https:\/\/cdn\.discordapp\.com\/(icons|avatars)\/(\d+)\/((?:a_)?[a-f0-9]{32}\.(?:gif|webp|png))(?:\?.*)?$/i,(_,kind,id,file)=>'/api/'+(kind==='icons'?'icons':'avatars')+'/'+id+'/'+file)
+}
 function media(){
  for(const [i,img] of [$('#banner'),$('.brand img')].entries()){
   let src=branding[i]
@@ -65,7 +68,7 @@ function makeItem(entry,i,rank=i+1,slotKey=''){
  const inline=rest.match(/<[^>]*>\s*\(\s*([^)]*)\)\s*(.*)$/s)
  const value=inline?(inline[1].trim()||inline[2].trim()):source
  const invite=!t&&discord?value.match(/^(?:(?:https?:\/\/)?(?:www\.)?(?:discord\.gg\/|discord\.com\/invite\/))?([\w-]{2,64})\/?(?:[?#].*)?$/i)?.[1]:null
- let logo=!t&&discord?[source].find(url=>url?.startsWith('https://cdn.discordapp.com/icons/'+key+'/')):''
+ let logo=entry.avatar||entry.avatar_url||(!t&&discord?[source].find(url=>url?.startsWith('https://cdn.discordapp.com/icons/'+key+'/')):'')
  const fallback=t&&discord&&!alias&&desc.length<=40?desc:''
  if(fallback)desc=''
  let name=esc(alias||fallback||(!fields&&t?s.split('|')[1]?.trim():'')||(discord?(t?'Jogador sem nome':'Crew sem nome'):key))
@@ -84,10 +87,10 @@ $('article').innerHTML=q?'':[1,0,2].map(i=>'<div class=card style="--c:'+['#ffbf
 let visible=q?items.filter(o=>o.s.toLowerCase().includes(q)):items.slice(3)
 $('tbody').innerHTML=visible.map(row).join('')||(q?'<tr><td colspan=3>Nenhum resultado</td></tr>':'')
 function showLogo(a,url){
- const img=a.firstChild,src=animatedIcon(url)
- if([src,localIcon(src)].includes(img.getAttribute('src')))return
+ const img=a.firstChild,src=staticSite?url:localDiscordImage(animatedIcon(url))
+ if(img.getAttribute('src')===src)return
  const original=img.src
- const choices=[...new Set([localIcon(src),src,url,src.replace('.gif?size=256','.webp?size=256&animated=true')])]
+ const choices=[...new Set(staticSite?[url]:[src,url,src.replace('.gif?size=256','.webp?size=256&animated=true')])]
  img.onerror=()=>{
   if(choices.length){img.src=choices.shift();return}
   img.onerror=null;img.src=original
@@ -102,7 +105,7 @@ for(const o of items){
  a.dataset.profile=o.endpoint+o.key
  const old=previous.get(a.dataset.profile)
  if(old){a.firstChild.replaceWith(old);previous.delete(a.dataset.profile)}
- else if(o.logo)showLogo(a,o.logo)
+ if(o.logo)showLogo(a,o.logo)
 }
 if(staticSite)return
 let queue=items.filter(o=>o.link&&$('.p'+o.i))
@@ -186,5 +189,5 @@ window.loadStaticData=async force=>{
 }
 $('input').oninput=render;$('#sync').onclick=sync
 if(staticSite)$('#sync').hidden=true
-render();sync();setInterval(sync,30000)
+render();media();sync();setInterval(sync,30000)
 if('BroadcastChannel' in window)new BroadcastChannel('bfs').onmessage=()=>{document.querySelector('dialog')?.close();sync()}
