@@ -26,7 +26,7 @@ function media(){
  }
 }
 const $=s=>document.querySelector(s),icon=s=>'<i style="--icon:url('+s+'.svg)"></i>'
-const regions=['S.A','Ásia','EU','N.A','Oceania','África','Global'],tabs=['Crews','Top Skill','Top Meta']
+const regions=['S.A','Ásia','EU','N.A','Oceania','África','Global'],tabs=['Crews','Top Skill','Top Meta','Top PR']
 let r=0,t=0,rows=[],state='Carregando ranking…',version=0
 const staticSite=window.BFS_STATIC_SITE===true
 const branding=[
@@ -39,14 +39,15 @@ const previous=new Map(Array.from(document.querySelectorAll('a[data-profile] img
 const v=++version
 for(let [selector,list,active] of [['nav',regions,r],['.tabs',tabs,t]]){
  let group=$(selector)
- group.innerHTML=list.map((n,i)=>'<button class="'+(i===active?'on':'')+'">'+(selector==='nav'?(i===6?icon('globe'):''):icon(['trophy','swords','flame'][i]))+n+'</button>').join('')
+ group.hidden=selector==='nav'&&t===3
+ group.innerHTML=list.map((n,i)=>'<button class="'+(i===active?'on':'')+'">'+(selector==='nav'?(i===6?icon('globe'):''):icon(['trophy','swords','flame','crown'][i]))+n+'</button>').join('')
  Array.from(group.children).forEach((b,i)=>b.onclick=()=>{if(selector==='nav')r=i;else t=i;$('input').value='';render()})
 }
-$('#title').textContent=regions[r].toUpperCase()
-$('#type').textContent=t?'Jogador':'Crew'
+$('#title').textContent=t===3?'GLOBAL':regions[r].toUpperCase()
+$('#type').textContent=t===3?'Top PR':t?'Jogador':'Crew'
 $('input').placeholder=t?'Buscar jogador...':'Buscar crew...'
-const category=t?(t===2?'meta':'skill'):'crew'
-let data=rows[category]?.[regions[r]]||[]
+const category=['crew','skill','meta','pr'][t]
+let data=rows[category]?.[category==='pr'?'Global':regions[r]]||[]
 let empty=!data.length
 $('#status').textContent=state+(empty&&state.startsWith('Ranking atualizado')?' • Sem registros nesta categoria':'')
 let q=$('input').value.trim().toLowerCase()
@@ -69,18 +70,22 @@ function makeItem(entry,i,rank=i+1,slotKey=''){
  const value=inline?(inline[1].trim()||inline[2].trim()):source
  const invite=entry.invite_code||entry.invite||(!t&&discord?value.match(/^(?:(?:https?:\/\/)?(?:www\.)?(?:discord\.gg\/|discord\.com\/invite\/))?([\w-]{2,64})\/?(?:[?#].*)?$/i)?.[1]:null)
  let logo=entry.avatar||entry.avatar_url||(!t&&discord?[source].find(url=>url?.startsWith('https://cdn.discordapp.com/icons/'+key+'/')):'')
+ let username=entry.username||''
+ let profileName=entry.nick||entry.global_name||''
  const fallback=t&&discord&&!alias&&desc.length<=40?desc:''
  if(fallback)desc=''
- let name=esc(alias||fallback||(!fields&&t?s.split('|')[1]?.trim():'')||(discord?(t?'Jogador sem nome':'Crew sem nome'):key))
+ let name=esc(alias||fallback||(!fields&&t?s.split('|')[1]?.trim():'')||(discord?(t?(profileName||username||'Jogador sem nome'):'Crew sem nome'):key))
  let art=['dragon-head','wolf-head','raven','skull-crossed-bones'][Math.min(i,3)]
  let tag=i<3&&!q?'strong':'div'
- let inner='<img src="'+art+'.svg"><div><'+tag+' class=rankname style="'+style+'">'+(name||'—')+'</'+tag+'><div class=user>'+''+'</div><div class=desc>'+esc(desc)+'</div></div>'
+ let profileDetails=t?[profileName&&profileName!==alias?profileName:'',username?'@'+username:''].filter(Boolean).map(esc).join(' · '):''
+ let score=category==='pr'?'<div class=pr-score>'+Number(entry.points||0).toLocaleString('pt-BR')+' PR</div>':''
+ let inner='<img src="'+art+'.svg"><div><'+tag+' class=rankname style="'+style+'">'+(name||'—')+'</'+tag+'><div class=user>'+profileDetails+'</div>'+score+'<div class=desc>'+esc(desc)+'</div></div>'
  let href=discord?'https://discord.com/'+(t?'users/':'channels/')+key:'https://www.roblox.com/'+(id?'users/'+id+'/profile':'search/users?keyword='+encodeURIComponent(key))
  if(invite&&!t)href='https://discord.gg/'+encodeURIComponent(invite)
  let content=link?'<a class="profile p'+i+'" target="_blank" rel=noopener href="'+href+'">'+inner+'</a>':inner
  if(s&&!t)content+='<button class=inspect data-slot="'+slotKey+'">Ver crew</button>'
  if(!s)content="<strong>—</strong>"
- return {content,key,link,s,i,rank,slotKey,fallback,logo,invite,alias,discord,endpoint:discord?(t?'discord-':'guild-'):'user-'}
+ return {content,key,link,s,i,rank,slotKey,fallback,logo,invite,alias,discord,username,profileName,endpoint:discord?(t?'discord-':'guild-'):'user-'}
 }
 let items=data.map((entry,i)=>makeItem(entry,i,entry.rank,entry.slot))
 function row(o){
@@ -88,11 +93,12 @@ function row(o){
  return '<tr><td>#'+o.rank+'</td><td><div class=entry>'+o.content+'</div></td><td>'+invite+'</td></tr>'
 }
 $('article').innerHTML=q?'':[1,0,2].map(i=>'<div class=card style="--c:'+['#ffbf45','#b7cbee','#ec8854'][i]+'"><b>#'+(items[i]?.rank||i+1)+'</b>'+(!i?icon('crown'):'')+(items[i]?.content||'<strong>—</strong>')+'</div>').join('')
-let visible=q?items.filter(o=>o.s.toLowerCase().includes(q)):items.slice(3)
+let visible=q?items.filter(o=>(o.s+' '+o.username+' '+o.profileName).toLowerCase().includes(q)):items.slice(3)
 $('tbody').innerHTML=visible.map(row).join('')||(q?'<tr><td colspan=3>Nenhum resultado</td></tr>':'')
 function showLogo(a,url){
  const img=a.firstChild,src=staticSite?url:localDiscordImage(animatedIcon(url))
  if(img.getAttribute('src')===src)return
+ img.alt='Foto de '+(a.querySelector('.rankname')?.textContent||'jogador')
  const original=img.src
  const choices=[...new Set(staticSite?[url]:[src,url,src.replace('.gif?size=256','.webp?size=256&animated=true')])]
  img.onerror=()=>{
@@ -127,7 +133,10 @@ async function worker(){
  if(!p.name)continue
  if(!o.discord)a.href='https://www.roblox.com/users/'+p.id+'/profile'
  if(!o.alias)a.querySelector('div').firstChild.textContent=p.displayName
- if(t)a.querySelector('.user').textContent='@'+p.name
+ if(t){
+  const profileName=p.displayName&&p.displayName!==o.alias?p.displayName:''
+  a.querySelector('.user').textContent=[profileName,p.name?'@'+p.name:''].filter(Boolean).join(' · ')
+ }
  if(o.fallback&&p.displayName!==o.fallback)a.querySelector('.desc').textContent=o.fallback
  if(p.avatar)showLogo(a,p.avatar.replace('https://cdn.discordapp.com/avatars/','/api/avatars/'))
  }catch{a.title=o.discord?'Abrir no Discord':'Consultar no Roblox'}
@@ -135,7 +144,7 @@ async function worker(){
 for(let j=0;j<3;j++)worker()
 }
 hydrate(items)
-window.searchRecords?.(q,t,(found,all)=>{
+if(t!==3)window.searchRecords?.(q,t,(found,all)=>{
  if(v!==version)return
  const seen=new Set(visible.map(o=>o.key))
  const extra=[]

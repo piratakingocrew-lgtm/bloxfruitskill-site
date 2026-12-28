@@ -12,19 +12,27 @@ function crewView(crew,slot){
  $('#heading').textContent=titleOf(crew)
  const slots=Object.entries(crew.slots).filter(([n])=>!slot||slot===n)
  panel.innerHTML=""
- for(const [,team] of slots){
-  panel.innerHTML+='<h3>'+esc(team.region)+' · '+(crew.active?'Elenco atual':'Último elenco registrado')+'</h3>'
-  const slotCard=(id,label)=>{
+ const profiles=new Map()
+ const renderRoster=(team,heading,region)=>{
+  const slotCard=(member,label)=>{
+   const profile=typeof member==='object'&&member!==null?member:null
+   const id=profile?.id||member
    if(!id)return '<div class="seat free"><small>'+label+'</small><div>Vaga livre</div></div>'
-   return '<a class="seat filled" data-player="'+id+'" href="https://discord.com/users/'+id+'" target="_blank" rel="noopener"><small>'+label+'</small><span class=portrait></span><b></b><div class=handle></div><div class=zone>'+esc(team.region)+'</div></a>'
+   if(profile)profiles.set(String(id),profile)
+   return '<a class="seat filled" data-player="'+id+'" href="https://discord.com/users/'+id+'" target="_blank" rel="noopener"><small>'+label+'</small><span class=portrait></span><b></b><div class=handle></div><div class=zone>'+esc(region||'Crew')+'</div></a>'
   }
+  panel.innerHTML+='<h3>'+(region?esc(region)+' · ':'')+heading+'</h3>'
   panel.innerHTML+='<div class=leader>'+slotCard(team.owner,'Dono')+'</div>'
   for(const group of 'ZYX'){
    const list=team.teams?.[group]||(group==='Z'?team.members:[])
-   panel.innerHTML+='<div class=groupName>Grupo '+group+' <small>'+list.filter(Boolean).length+' / 5</small></div><div class=roster>'+Array.from({length:5},(_,i)=>slotCard(list[i],group+(i+1))).join('')+'</div>'
+   panel.innerHTML+='<div class=groupName>Team '+group+' <small>'+list.filter(Boolean).length+' / 5</small></div><div class=roster>'+Array.from({length:5},(_,i)=>slotCard(list[i],group+(i+1))).join('')+'</div>'
   }
  }
- for(const card of panel.querySelectorAll('[data-player]'))showPlayer(card)
+ if(crew.team)renderRoster(crew.team,'Elenco da crew','')
+ else for(const [,team] of slots){
+  renderRoster(team,crew.active?'Elenco atual':'Último elenco registrado',team.region)
+ }
+ for(const card of panel.querySelectorAll('[data-player]'))showPlayer(card,profiles.get(card.dataset.player))
  if(!crew.active)versions(crew)
  modal.scrollTop=0
 }
@@ -75,7 +83,7 @@ document.addEventListener('click',async event=>{
  }catch{$('#heading').textContent='Não foi possível consultar a crew'}
 })
 
-async function showPlayer(card){
+async function showPlayer(card,cachedProfile){
  const id=card.dataset.player
  const entry=entries.find(e=>e.kind==='Jogador'&&e.id===id)
  const portrait=card.querySelector('.portrait')
@@ -124,7 +132,7 @@ async function showPlayer(card){
   }
   img.src=urls.shift()
  }
- paint()
+ paint(cachedProfile||{})
  if(staticSite)return
  if(!/^\d{15,20}$/.test(id))return
  try{
